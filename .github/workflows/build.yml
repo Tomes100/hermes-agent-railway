@@ -1,0 +1,68 @@
+name: Build Railway-compatible Hermes image
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: hermes-railway-image
+  cancel-in-progress: true
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/hermes-agent-railway
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout wrapper repo
+        uses: actions/checkout@v4
+
+      - name: Fetch latest upstream Hermes Agent
+        run: git clone --depth 1 https://github.com/NousResearch/hermes-agent.git upstream
+
+      - name: Patch Dockerfile for Railway
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('upstream/Dockerfile')
+          text = path.read_text()
+          old = 'VOLUME [ "/opt/data" ]\n'
+          if old not in text:
+              raise SystemExit('Expected Dockerfile VOLUME line was not found; upstream Dockerfile changed.')
+          text = text.replace(old, '')
+          old_cmd = 'CMD [ ]'
+          if old_cmd not in text:
+              raise SystemExit('Expected empty CMD was not found; upstream Dockerfile changed.')
+          text = text.replace(old_cmd, 'CMD [ "gateway", "run" ]')
+          path.write_text(text)
+          PY
+          grep -n 'VOLUME\|CMD \[' upstream/Dockerfile || true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: upstream
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.description=Railway-compatible Hermes Agent image with /opt/data managed by Railway Volumes and gateway default command
