@@ -14,7 +14,7 @@ The workflow runs daily and can also be triggered manually.
 Deploy this image:
 
 ```text
-ghcr.io/Tomes100/hermes-agent-railway:latest
+ghcr.io/tomes100/hermes-agent-railway:latest
 ```
 
 Attach a Railway Volume mounted at:

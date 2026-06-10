@@ -14,7 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/hermes-agent-railway
+  # Docker image references must be lowercase even when the GitHub owner contains uppercase letters.
+  IMAGE_NAME: ghcr.io/tomes100/hermes-agent-railway
 
 jobs:
   build:
